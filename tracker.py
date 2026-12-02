@@ -220,6 +220,62 @@ def criar_tarefa_bitrix(deal_id, titulo, descricao, responsavel_id=71104):
         print(f"   ⚠️ Erro ao gerar tarefa no Bitrix: {type(e).__name__}", flush=True)
 
 # ==============================================================================
+# INTEGRAÇÃO 3: ANDAR COM O CARD DO PASSAPORTE (SPA 1060) QUANDO O ENVELOPE É ENTREGUE
+# ==============================================================================
+# Só move o card; não manda mensagem (o SMS dessas etapas foi tirado do Bitrix em 02/12/2026)
+# e nunca finaliza. Só avança: card fora das etapas de origem (já adiante ou em outra fase) fica onde está.
+# funil -> trecho entregue -> (etapa destino, etapas de origem permitidas)
+_ENVIO_34 = ("DT1060_34:UC_5JK4VC", "DT1060_34:UC_77TKOB")   # -18: Preparando Envio, Acompanhando Envios
+_ENVIO_36 = ("DT1060_36:UC_WWJNV7", "DT1060_36:UC_459Q7S")   # +18: idem
+MOVER_CARD = {
+    34: {  # Passaporte -18
+        "CLIENTE_CONSULADO": ("DT1060_34:UC_1I399P", _ENVIO_34),  # -> Acompanhando Emissão
+        "CONSULADO_CLIENTE": ("DT1060_34:UC_8QR4VO",              # -> Confirmando Recebimento
+                              _ENVIO_34 + ("DT1060_34:UC_1I399P", "DT1060_34:UC_D3226Y")),
+    },
+    36: {  # Passaporte +18
+        "CLIENTE_CONSULADO": ("DT1060_36:UC_216475", _ENVIO_36),
+        "CONSULADO_CLIENTE": ("DT1060_36:UC_ZA2658",
+                              _ENVIO_36 + ("DT1060_36:UC_216475", "DT1060_36:UC_9E3Y0T")),
+    },
+}
+
+
+def etapa_destino(categoria, etapa_atual, trecho):
+    """Etapa para onde o card vai quando o trecho é entregue, ou None (não mexe). Função pura (testável)."""
+    regra = MOVER_CARD.get(int(categoria or 0), {}).get(trecho)
+    if not regra or etapa_atual not in regra[1]:
+        return None
+    return regra[0]
+
+
+def mover_card_passaporte(deal_id, tipo_envio):
+    """Envelope entregue: avança o card de passaporte do pedido. Falha só vira log (o rastreio segue)."""
+    trecho = classificar_envio(tipo_envio)
+    if not deal_id or trecho not in ("CLIENTE_CONSULADO", "CONSULADO_CLIENTE"):
+        return
+    if not WEBHOOK_URL or not str(WEBHOOK_URL).startswith("http"):
+        return
+    base_url = WEBHOOK_URL.rstrip('/')
+    try:
+        res = requests.post(f"{base_url}/crm.item.list.json", json={
+            "entityTypeId": 1060, "filter": {"parentId2": int(deal_id), "categoryId": list(MOVER_CARD)},
+            "select": ["id", "categoryId", "stageId"]}, timeout=10)
+        cards = res.json().get("result", {}).get("items", [])
+        for card in cards:
+            alvo = etapa_destino(card["categoryId"], card["stageId"], trecho)
+            if not alvo:
+                print(f"   ⏭️ Card {card['id']} do Negócio #{deal_id} em {card['stageId']}: não mexo.", flush=True)
+                continue
+            r = requests.post(f"{base_url}/crm.item.update.json", json={
+                "entityTypeId": 1060, "id": card["id"], "fields": {"stageId": alvo}}, timeout=10)
+            ok = r.status_code == 200 and "error" not in r.json()
+            print(f"   {'➡️' if ok else '⚠️ Falhou:'} Card {card['id']} do Negócio #{deal_id}: "
+                  f"{card['stageId']} -> {alvo}", flush=True)
+    except Exception as e:
+        print(f"   ⚠️ Não movi o card do Negócio #{deal_id}: {type(e).__name__}", flush=True)
+
+# ==============================================================================
 # DISPARO DIRETO DO WHATSAPP (WHATCRM)
 # ==============================================================================
 def whatsapp_conectado():
@@ -683,6 +739,8 @@ def rodar_monitoramento():
                 evento, enviado = processar_regras_automacao(deal_id, novo_status, tipo_envio, data_evento, status_atual)
                 if evento:  # aviso novo substitui o pendente antigo (coleta atrasada não sai depois da entrega)
                     novo_pendente = "" if enviado else f"{evento}|{agora_br():%Y-%m-%d}"
+                if evento == "entrega":
+                    mover_card_passaporte(deal_id, tipo_envio)
 
         # 2b. Aviso que falhou num ciclo anterior: tenta de novo
         if pendente and novo_pendente == pendente and deal_id:
