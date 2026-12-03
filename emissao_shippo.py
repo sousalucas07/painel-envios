@@ -390,9 +390,9 @@ def renderizar_aba_emissao():
     num_pedido = col_pedido.text_input("Número do Pedido / ID Bitrix *", key="emi_pedido").strip()
     modo = col_modo.radio("Tipo de Envio:", list(MODOS), horizontal=True, key="emi_modo")
 
-    # Cli - Con / Con - Cli: as duas (padrão) ou só uma delas
+    # Modos de ida e volta ("X / Y"): as duas (padrão) ou só uma delas
     trechos = MODOS[modo]
-    if modo == "Cli - Con / Con - Cli":
+    if " / " in modo:
         quais = st.radio(
             "Etiquetas:", ["Ambas", *(t for t, _, _ in trechos)], horizontal=True, key="emi_quais",
         )

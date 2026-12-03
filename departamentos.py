@@ -105,9 +105,17 @@ DEPARTAMENTOS_ESTADO = {
         "zip": "02108",
         "telefone": "9294188661",
     },
+    "MICHIGAN": {
+        "nome": "Michigan Dept of State Office of the Great Seal",
+        "endereco": "7064 Crowner Drive",
+        "cidade": "LANSING",
+        "estado": "MI",
+        "zip": "48918",
+        "telefone": "9294188661",
+    },
     "MINNESOTA": {
         "nome": "Secretary Of State",
-        "endereco": "First National Bank Building 332 Minnesota Street, Suite N201",
+        "endereco": "332 Minnesota Street, Suite N201",
         "cidade": "SAINT PAUL",
         "estado": "MN",
         "zip": "55101",

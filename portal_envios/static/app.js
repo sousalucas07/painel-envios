@@ -382,12 +382,14 @@ async function carregarOpcoes() {
   } catch (e) { if (!silencioso(e)) toast(esc(e.message), 'erro'); }
 }
 function renderQuais() {
-  seg($('#seg-quais'), 'quais', ['Ambas', 'Cli - Con', 'Con - Cli'], em.quais, (v) => { em.quais = v; renderEmitir(); });
+  const tipos = em.opcoes ? em.opcoes.modos[em.modo].map((t) => t[0]) : [];
+  seg($('#seg-quais'), 'quais', ['Ambas', ...tipos], em.quais, (v) => { em.quais = v; renderEmitir(); });
 }
 function renderLeituras(l) { if (l) $('#leituras').textContent = `[ leituras da IA hoje: ${l.total} de ${l.limite} ]`; }
+const escolheTrecho = () => em.modo.includes(' / ');  // ida e volta: Ambas ou só uma
 const trechosAtuais = () => {
   const t = em.opcoes ? em.opcoes.modos[em.modo] : [];
-  return em.modo === 'Cli - Con / Con - Cli' && em.quais !== 'Ambas' ? t.filter((x) => x[0] === em.quais) : t;
+  return escolheTrecho() && em.quais !== 'Ambas' ? t.filter((x) => x[0] === em.quais) : t;
 };
 const ehDpt = () => em.modo.startsWith('D55');
 const precisaEndereco = () => !ehDpt() || (em.opcoes && $('#sel-dpt').value === em.opcoes.outro_dpt);
@@ -411,7 +413,7 @@ function renderEmitir() {
   if (!em.opcoes) return;
   const trechos = trechosAtuais(), tipos = trechos.map((t) => t[0]), n = trechos.length;
   const usaCon = trechos.some(([, de, para]) => de === 'CON' || para === 'CON');
-  $('#w-quais').hidden = em.modo !== 'Cli - Con / Con - Cli';
+  $('#w-quais').hidden = !escolheTrecho();
   $('#w-cons').hidden = !usaCon;
   $('#w-dpt').hidden = !ehDpt();
   $('#w-end').hidden = !precisaEndereco();

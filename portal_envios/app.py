@@ -489,7 +489,7 @@ def comprar(dados: Compra, sessao: dict = Depends(exigir_emissao)):
     if dados.modo not in emi.MODOS:
         raise HTTPException(400, "Tipo de envio inválido.")
     trechos = emi.MODOS[dados.modo]
-    if dados.modo == "Cli - Con / Con - Cli" and dados.quais in ("Cli - Con", "Con - Cli"):
+    if " / " in dados.modo and dados.quais in [t[0] for t in trechos]:
         trechos = [t for t in trechos if t[0] == dados.quais]
     num_pedido = dados.pedido.strip()
     if not num_pedido.isdigit():
