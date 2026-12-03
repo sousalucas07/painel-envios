@@ -179,17 +179,20 @@
       <div class="caixa-topo"><h2 class="h2">Adicionar foto dos selos</h2><span class="mono">IA lê pedido e rastreio</span></div>
       <p class="nota">Envie a foto dos recibos da USPS com o número do pedido escrito à mão. Cada etiqueta entra como <b style="color:var(--text)">Con - Cli</b>.</p>
       <label class="drop" id="foto-drop"><i class="material-icons">add_a_photo</i><span id="foto-drop-txt">Arraste ou escolha as fotos das etiquetas<br><small class="mono">várias de uma vez · jpg · png</small></span><input type="file" id="foto-arq" accept="image/*" multiple></label>
+      <label class="campo" style="max-width:300px"><span>Quantos selos tem nas fotos? *</span><input id="foto-qtd" class="inp mono-inp" type="number" min="1" max="200" inputmode="numeric" placeholder="Ex.: 5" autocomplete="off"></label>
       <div class="chips"><button class="btn" id="b-ler-fotos"><i class="material-icons">document_scanner</i>Ler etiquetas</button><span class="nota">Até 20 fotos por vez.</span></div>
     </div>
     <div id="foto-res" class="painel-aba" hidden>
       <div class="caixa">
         <span class="eyebrow">Corrija o que a IA leu errado</span>
         <div class="tabela-wrap"><table style="min-width:560px"><thead><tr><th class="c">Salvar</th><th>Pedido / ID Bitrix</th><th>Rastreio USPS</th></tr></thead><tbody id="foto-edit"></tbody></table></div>
+        <div><button class="btn sec" id="b-foto-linha"><i class="material-icons">add</i>Adicionar linha</button></div>
       </div>
       <div class="caixa">
         <div class="caixa-topo"><span class="eyebrow">Conferência</span></div>
         <p class="nota">Confira se o nome é mesmo do cliente do pedido: é a proteção contra número manuscrito lido errado.</p>
         <div class="tabela-wrap"><table style="min-width:720px"><thead><tr><th>Pedido</th><th>Nome</th><th>Rastreio</th><th>Situação</th></tr></thead><tbody id="foto-conf"></tbody></table></div>
+        <div id="foto-contagem"></div>
         <label class="check"><input type="checkbox" id="foto-susp"> Salvar também as linhas com ⚠️</label>
         <button class="btn grande" id="b-foto-salvar"></button>
       </div>

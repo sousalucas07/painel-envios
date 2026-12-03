@@ -563,10 +563,12 @@ $('#b-228').addEventListener('click', async (e) => {
 
 /* ============ FOTO DOS SELOS ============ */
 let fotoLidas = null, conferencia = [], tempoConf = 0;
+const fotoQtd = () => parseInt($('#foto-qtd').value, 10) || 0;
 const limparFotos = arquivo($('#foto-drop'), $('#foto-arq'), $('#foto-drop-txt'));
 $('#b-ler-fotos').addEventListener('click', async (e) => {
   const arqs = [...$('#foto-arq').files];
   if (!arqs.length) { toast('Escolha as fotos das etiquetas.', 'aviso'); return; }
+  if (fotoQtd() < 1) { toast('Informe quantos selos tem nas fotos: o sistema confere se a IA leu todos.', 'aviso'); $('#foto-qtd').focus(); return; }
   const form = new FormData(); arqs.forEach((f) => form.append('fotos', f));
   try {
     const r = await ocupado(e.currentTarget, 'Lendo as etiquetas com a IA…', () => api('/api/fotos/ler', { metodo: 'POST', form }));
@@ -602,9 +604,23 @@ function renderFotoConf() {
     : '<tr><td class="vazio" colspan="4">Nenhuma linha marcada para salvar.</td></tr>';
   const aceitos = $('#foto-susp').checked ? ['ok', 'suspeito'] : ['ok'];
   const qtd = conferencia.filter((c) => aceitos.includes(c.nivel)).length;
+  // Contagem: o selo que a IA não leu não aparece na lista, só a quantidade informada denuncia
+  const esperado = fotoQtd(), lidas = fotoLidas.length, falta = esperado - lidas;
+  const fora = [
+    ...fotoLidas.filter((l) => !l.salvar).map((l) => ({ rastreio: l.rastreio, motivo: 'desmarcado' })),
+    ...conferencia.filter((c) => !aceitos.includes(c.nivel)).map((c) => ({ rastreio: c.rastreio, motivo: c.situacao })),
+  ];
+  const avisos = [];
+  if (falta > 0) avisos.push(`<p class="alerta erro"><i class="material-icons">error</i><span class="corpo"><b>Você informou ${esperado} selo${esperado === 1 ? '' : 's'}, mas a IA leu só ${lidas}.</b>
+    Falta${falta === 1 ? '' : 'm'} ${falta}. Confira a foto e use "Adicionar linha" para digitar o que faltou. O botão de salvar fica travado até a conta bater.</span></p>`);
+  else if (falta < 0) avisos.push(`<p class="alerta aviso"><i class="material-icons">warning</i><span class="corpo"><b>A IA leu ${lidas} selos, mas você informou ${esperado}.</b>
+    Confira se tem linha repetida ou lida a mais e desmarque. Se a quantidade informada estava errada, corrija lá em cima.</span></p>`);
+  if (fora.length) avisos.push(`<p class="alerta aviso"><i class="material-icons">warning</i><span class="corpo"><b>${fora.length} selo${fora.length === 1 ? '' : 's'} não ${fora.length === 1 ? 'vai' : 'vão'} ser gravado${fora.length === 1 ? '' : 's'}:</b>
+    <span>${fora.map((f) => `<span class="num">${esc(f.rastreio) || '(sem rastreio)'}</span>: ${esc(f.motivo)}`).join('<br>')}</span></span></p>`);
+  $('#foto-contagem').innerHTML = avisos.join('');
   const b = $('#b-foto-salvar');
-  b.disabled = !qtd;
-  b.innerHTML = `<i class="material-icons">save</i>Adicionar ${qtd} etiqueta${qtd === 1 ? '' : 's'} ao monitoramento`;
+  b.disabled = !qtd || falta !== 0;
+  b.innerHTML = `<i class="material-icons">save</i>Adicionar ${qtd} de ${esperado} selo${esperado === 1 ? '' : 's'} ao monitoramento`;
 }
 $('#foto-edit').addEventListener('input', (e) => {
   const el = e.target.closest('[data-k]'); if (!el) return;
@@ -612,12 +628,18 @@ $('#foto-edit').addEventListener('input', (e) => {
   conferirDepois();
 });
 $('#foto-susp').addEventListener('change', renderFotoConf);
+$('#foto-qtd').addEventListener('input', () => { if (fotoLidas) renderFotoConf(); });
+$('#b-foto-linha').addEventListener('click', () => {
+  fotoLidas.push({ pedido: '', rastreio: '', salvar: true });
+  renderFotoEdit(); conferirDepois();
+  $(`#foto-edit [data-i="${fotoLidas.length - 1}"][data-k="pedido"]`).focus();
+});
 $('#b-foto-salvar').addEventListener('click', async (e) => {
   try {
     const r = await ocupado(e.currentTarget, 'Gravando na planilha…', () => api('/api/fotos/salvar', { metodo: 'POST', json: { linhas: fotoLidas, permitir_suspeitos: $('#foto-susp').checked } }));
     if (r.gravados.length) toast(`${r.gravados.length} etiqueta${r.gravados.length === 1 ? '' : 's'} cadastrada${r.gravados.length === 1 ? '' : 's'}: pedidos ${r.gravados.map(esc).join(', ')}.`, 'ok', 6000);
     if (r.falhas.length) toast(`Falha ao cadastrar os pedidos ${r.falhas.map(esc).join(', ')}. Clique de novo: o que já foi gravado não duplica.`, 'erro', 8000);
-    if (!r.falhas.length) { fotoLidas = null; $('#foto-res').hidden = true; limparFotos(); }
+    if (!r.falhas.length) { fotoLidas = null; $('#foto-res').hidden = true; $('#foto-qtd').value = ''; limparFotos(); }
     else await conferir();
     carregarEnvios();
   } catch (err) { if (!silencioso(err)) toast(esc(err.message), 'erro'); }
