@@ -394,8 +394,7 @@ const trechosAtuais = () => {
   return escolheTrecho() && em.quais !== 'Ambas' ? t.filter((x) => x[0] === em.quais) : t;
 };
 const ehDpt = () => em.modo.startsWith('D55');
-const temIdaDpt = () => trechosAtuais().some((t) => t[0] === 'D55 - DPT');
-const saidaCliente = () => ehDpt() && temIdaDpt() && $('#emi-saida').checked;  // D55 - DPT sai do cliente
+const saidaCliente = () => ehDpt() && $('#emi-saida').checked;  // cliente no lugar do escritório: Cli - DPT / DPT - Cli
 const outroDpt = () => !!em.opcoes && $('#sel-dpt').value === em.opcoes.outro_dpt;
 const precisaEndereco = () => !ehDpt() || saidaCliente() || outroDpt();
 const dadosEndereco = (p = 'cli') => Object.fromEntries((em.opcoes ? em.opcoes.campos : []).map((k) => [k, $(`#${p}-${k}`).value.trim()]));
@@ -418,15 +417,15 @@ function renderTeto() {
 function renderEmitir() {
   if (!em.opcoes) return;
   const trechos = trechosAtuais(), n = trechos.length;
-  const tipos = trechos.map((t) => (saidaCliente() && t[0] === 'D55 - DPT' ? 'Cli - DPT' : t[0]));
+  const tipos = trechos.map((t) => (saidaCliente() ? t[0].replace('D55', 'Cli') : t[0]));
   const usaCon = trechos.some(([, de, para]) => de === 'CON' || para === 'CON');
   $('#w-quais').hidden = !escolheTrecho();
   $('#w-cons').hidden = !usaCon;
   $('#w-dpt').hidden = !ehDpt();
-  $('#w-saida').hidden = !ehDpt() || !temIdaDpt();
+  $('#w-saida').hidden = !ehDpt();
   $('#w-end-dpt').hidden = !doisEnderecos();
   $('#w-end').hidden = !precisaEndereco();
-  $('#end-titulo').textContent = saidaCliente() ? 'Endereço de saída (cliente)' : ehDpt() ? 'Endereço do departamento' : 'Endereço do cliente';
+  $('#end-titulo').textContent = saidaCliente() ? 'Endereço do cliente (ida e volta)' : ehDpt() ? 'Endereço do departamento' : 'Endereço do cliente';
   const pedido = $('#emi-pedido').value.trim();
   const repetidas = pedido ? [...new Set(linhas.filter((l) => l.pedido === pedido && tipos.includes(l.tipo)).map((l) => l.tipo))] : [];
   const vazios = (p) => em.opcoes.obrigatorios.filter((k) => !$(`#${p}-${k}`).value.trim()).map((k) => (ROTULOS[k] || k).toLowerCase());

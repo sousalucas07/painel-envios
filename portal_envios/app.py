@@ -515,11 +515,13 @@ def comprar(dados: Compra, sessao: dict = Depends(exigir_emissao)):
         else:
             raise HTTPException(400, "Escolha o departamento de estado.")
         cliente_dados = None
-        if dados.saida_cliente and any(t == "D55 - DPT" for t, _, _ in trechos):
-            # A ida sai do cliente e vai para a planilha como "Cli - DPT" (o tracker trata como interno)
+        if dados.saida_cliente:
+            # O cliente toma o lugar do escritório na ida e na volta: "Cli - DPT" / "DPT - Cli"
+            # (têm DPT no nome: o tracker trata como interno, igual ao D55 - DPT)
             cliente_dados = _limpo(dados.cliente)
-            faltando += [f"{c} (saída)" for c in l228.CAMPOS_OBRIGATORIOS if not cliente_dados[c]]
-            trechos = [("Cli - DPT", "CLI", para) if t == "D55 - DPT" else (t, de, para) for t, de, para in trechos]
+            faltando += [f"{c} (cliente)" for c in l228.CAMPOS_OBRIGATORIOS if not cliente_dados[c]]
+            cli = lambda p: "CLI" if p == "ESC" else p
+            trechos = [(t.replace("D55", "Cli"), cli(de), cli(para)) for t, de, para in trechos]
     else:
         cliente_dados = _limpo(dados.cliente)
         faltando = [c for c in l228.CAMPOS_OBRIGATORIOS if not cliente_dados[c]]
