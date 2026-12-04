@@ -392,7 +392,10 @@ const trechosAtuais = () => {
   return escolheTrecho() && em.quais !== 'Ambas' ? t.filter((x) => x[0] === em.quais) : t;
 };
 const ehDpt = () => em.modo.startsWith('D55');
-const precisaEndereco = () => !ehDpt() || (em.opcoes && $('#sel-dpt').value === em.opcoes.outro_dpt);
+const temIdaDpt = () => trechosAtuais().some((t) => t[0] === 'D55 - DPT');
+const saidaCliente = () => ehDpt() && temIdaDpt() && $('#emi-saida').checked;  // D55 - DPT sai do cliente
+const outroDpt = () => !!em.opcoes && $('#sel-dpt').value === em.opcoes.outro_dpt;
+const precisaEndereco = () => !ehDpt() || saidaCliente() || outroDpt();
 const dadosEndereco = () => Object.fromEntries((em.opcoes ? em.opcoes.campos : []).map((k) => [k, $('#cli-' + k).value.trim()]));
 
 function renderTeto() {
@@ -416,8 +419,10 @@ function renderEmitir() {
   $('#w-quais').hidden = !escolheTrecho();
   $('#w-cons').hidden = !usaCon;
   $('#w-dpt').hidden = !ehDpt();
+  $('#w-saida').hidden = !ehDpt() || !temIdaDpt();
+  const conflito = saidaCliente() && outroDpt();
   $('#w-end').hidden = !precisaEndereco();
-  $('#end-titulo').textContent = ehDpt() ? 'Endereço do departamento' : 'Endereço do cliente';
+  $('#end-titulo').textContent = saidaCliente() ? 'Endereço de saída (cliente)' : ehDpt() ? 'Endereço do departamento' : 'Endereço do cliente';
   const pedido = $('#emi-pedido').value.trim();
   const repetidas = pedido ? [...new Set(linhas.filter((l) => l.pedido === pedido && tipos.includes(l.tipo)).map((l) => l.tipo))] : [];
   const faltando = precisaEndereco() ? em.opcoes.obrigatorios.filter((k) => !$('#cli-' + k).value.trim()) : [];
@@ -429,10 +434,11 @@ function renderEmitir() {
   if (repetidas.length) avisos.push(`<div class="alerta aviso"><i class="material-icons">warning</i><div class="corpo"><span>O pedido <b>${esc(pedido)}</b> já tem etiqueta <b>${repetidas.map(esc).join(', ')}</b> na planilha.</span><label class="check"><input type="checkbox" id="emi-forcar"${forcar ? ' checked' : ''}> Emitir mesmo assim (vai cobrar de novo)</label></div></div>`);
   if (t && t.erro) avisos.push(`<p class="alerta erro"><i class="material-icons">block</i><span>${esc(t.erro)}</span></p>`);
   else if (t && !dentroTeto) avisos.push(`<p class="alerta erro"><i class="material-icons">block</i><span>Teto diário de compras atingido. Novas compras só amanhã.</span></p>`);
+  if (conflito) avisos.push(`<p class="alerta erro"><i class="material-icons">error</i><span>Para alterar o endereço de saída, escolha um departamento da lista.</span></p>`);
   if (faltando.length) avisos.push(`<p class="nota">Faltando: ${faltando.map((k) => (ROTULOS[k] || k).toLowerCase()).join(', ')}</p>`);
   $('#emi-avisos').innerHTML = avisos.join('');
   if ($('#emi-forcar')) $('#emi-forcar').addEventListener('change', renderEmitir);
-  const pronto = /^\d+$/.test(pedido) && !faltando.length && (!repetidas.length || forcar) && dentroTeto;
+  const pronto = /^\d+$/.test(pedido) && !conflito && !faltando.length && (!repetidas.length || forcar) && dentroTeto;
   const b = $('#b-comprar');
   if (!b.querySelector('.gira')) {
     b.disabled = !pronto;
@@ -440,6 +446,7 @@ function renderEmitir() {
   }
   renderTeto();
 }
+$('#emi-saida').addEventListener('change', renderEmitir);
 ['#emi-pedido', '#sel-cons', '#sel-dpt'].forEach((s) => $(s).addEventListener(s === '#emi-pedido' ? 'input' : 'change', renderEmitir));
 $('#campos').addEventListener('input', renderEmitir);
 
@@ -459,7 +466,8 @@ $('#b-comprar').addEventListener('click', async (e) => {
   const pedido = $('#emi-pedido').value.trim(), end = dadosEndereco();
   const corpo = {
     pedido, modo: em.modo, quais: em.quais, consulado: $('#sel-cons').value, departamento: $('#sel-dpt').value,
-    cliente: ehDpt() ? null : end, endereco_departamento: ehDpt() && precisaEndereco() ? end : null,
+    cliente: !ehDpt() || saidaCliente() ? end : null, endereco_departamento: ehDpt() && !saidaCliente() && outroDpt() ? end : null,
+    saida_cliente: saidaCliente(),
     forcar: $('#emi-forcar') ? $('#emi-forcar').checked : false,
   };
   const n = trechosAtuais().length;
