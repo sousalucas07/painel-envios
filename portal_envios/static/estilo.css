@@ -133,6 +133,7 @@ button { font: inherit; color: inherit; }
   background: rgba(229,232,242,.04); color: var(--text); font: 15px/1.4 var(--sans); transition: border-color .2s, box-shadow .2s; }
 .inp::placeholder { color: #6b7387; }
 .inp:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(26,102,229,.25); }
+.inp.falta { border-color: var(--erro); }
 .inp.mono-inp { font: 14px/1.4 var(--mono); letter-spacing: .02em; }
 select.inp { appearance: none; padding-right: 36px; cursor: pointer;
   background: rgba(229,232,242,.04) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239aa3b8' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center; }

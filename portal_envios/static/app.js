@@ -428,8 +428,16 @@ function renderEmitir() {
   $('#end-titulo').textContent = saidaCliente() ? 'Endereço do cliente (ida e volta)' : ehDpt() ? 'Endereço do departamento' : 'Endereço do cliente';
   const pedido = $('#emi-pedido').value.trim();
   const repetidas = pedido ? [...new Set(linhas.filter((l) => l.pedido === pedido && tipos.includes(l.tipo)).map((l) => l.tipo))] : [];
-  const vazios = (p) => em.opcoes.obrigatorios.filter((k) => !$(`#${p}-${k}`).value.trim()).map((k) => (ROTULOS[k] || k).toLowerCase());
-  const faltando = [...(precisaEndereco() ? vazios('cli') : []), ...(doisEnderecos() ? vazios('dpt').map((k) => k + ' (departamento)') : [])];
+  const vazios = (p) => em.opcoes.obrigatorios.filter((k) => !$(`#${p}-${k}`).value.trim());
+  const nomes = (ks, sufixo = '') => ks.map((k) => (ROTULOS[k] || k).toLowerCase() + sufixo);
+  const vCli = precisaEndereco() ? vazios('cli') : [], vDpt = doisEnderecos() ? vazios('dpt') : [];
+  const faltando = [...(pedido ? [] : ['número do pedido']), ...nomes(vCli), ...nomes(vDpt, ' (departamento)')];
+  // Borda vermelha nos obrigatórios vazios, só depois que a pessoa começou a preencher
+  $('#emi-pedido').classList.toggle('falta', !!em.tocou && !pedido);
+  em.opcoes.obrigatorios.forEach((k) => {
+    $('#cli-' + k).classList.toggle('falta', !!em.tocou && vCli.includes(k));
+    $('#dpt-' + k).classList.toggle('falta', !!em.tocou && vDpt.includes(k));
+  });
   const forcar = $('#emi-forcar') ? $('#emi-forcar').checked : false;
   const t = em.teto;
   const dentroTeto = !!t && !t.erro && t.qtd + n <= t.max_qtd && t.gasto < t.max_usd;
@@ -438,7 +446,7 @@ function renderEmitir() {
   if (repetidas.length) avisos.push(`<div class="alerta aviso"><i class="material-icons">warning</i><div class="corpo"><span>O pedido <b>${esc(pedido)}</b> já tem etiqueta <b>${repetidas.map(esc).join(', ')}</b> na planilha.</span><label class="check"><input type="checkbox" id="emi-forcar"${forcar ? ' checked' : ''}> Emitir mesmo assim (vai cobrar de novo)</label></div></div>`);
   if (t && t.erro) avisos.push(`<p class="alerta erro"><i class="material-icons">block</i><span>${esc(t.erro)}</span></p>`);
   else if (t && !dentroTeto) avisos.push(`<p class="alerta erro"><i class="material-icons">block</i><span>Teto diário de compras atingido. Novas compras só amanhã.</span></p>`);
-  if (faltando.length) avisos.push(`<p class="nota">Faltando: ${faltando.join(', ')}</p>`);
+  if (faltando.length) avisos.push(`<p class="alerta aviso"><i class="material-icons">warning</i><span>Faltando: <b>${faltando.map(esc).join(', ')}</b></span></p>`);
   $('#emi-avisos').innerHTML = avisos.join('');
   if ($('#emi-forcar')) $('#emi-forcar').addEventListener('change', renderEmitir);
   const pronto = /^\d+$/.test(pedido) && !faltando.length && (!repetidas.length || forcar) && dentroTeto;
@@ -451,8 +459,7 @@ function renderEmitir() {
 }
 $('#emi-saida').addEventListener('change', renderEmitir);
 ['#emi-pedido', '#sel-cons', '#sel-dpt'].forEach((s) => $(s).addEventListener(s === '#emi-pedido' ? 'input' : 'change', renderEmitir));
-$('#campos').addEventListener('input', renderEmitir);
-$('#campos-dpt').addEventListener('input', renderEmitir);
+['#emi-pedido', '#campos', '#campos-dpt'].forEach((s) => $(s).addEventListener('input', () => { em.tocou = true; renderEmitir(); }));
 
 $('#b-ler').addEventListener('click', async (e) => {
   const texto = $('#emi-txt').value.trim(), arq = $('#emi-arq').files[0];
@@ -461,7 +468,7 @@ $('#b-ler').addEventListener('click', async (e) => {
   try {
     const r = await ocupado(e.currentTarget, 'Lendo com a IA…', () => api('/api/endereco/ler', { metodo: 'POST', form }));
     em.opcoes.campos.forEach((k) => { $('#cli-' + k).value = r.dados[k] || ''; });
-    renderLeituras(r.leituras); renderEmitir();
+    em.tocou = true; renderLeituras(r.leituras); renderEmitir();
     toast('Endereço lido. Confira os campos antes de comprar.', 'ok');
   } catch (err) { if (!silencioso(err)) toast(esc(err.message), 'erro', 6500); }
 });
